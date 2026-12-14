@@ -131,7 +131,7 @@ test_that("bootstrap intervals for quantile regression models", {
 test_that("quantile regression with numeric metrics", {
   skip_if_not_installed("parsnip", minimum_version = "1.4.1.9002")
   skip_if_not_installed("yardstick", minimum_version = "1.5.0.9000")
-  skip_if_not_installed("quantreg")
+  skip_if_not_installed("xgboost", minimum_version = "3.1.3.1")
   skip_if_not_installed("modeldata")
 
   set.seed(58317)
@@ -139,9 +139,8 @@ test_that("quantile regression with numeric metrics", {
   sim_rs <- rsample::bootstraps(sim_dat, times = 3)
 
   qr_spec <-
-    parsnip::linear_reg() |>
-    set_mode("quantile regression", quantile_levels = c(0.05, 0.5, 0.95)) |>
-    set_engine("quantreg")
+    parsnip::boost_tree(min_n = 10, trees = 10) |>
+    set_mode("quantile regression", quantile_levels = (0:10) / 10)
 
   qr_mtr <- yardstick::metric_set(
     yardstick::weighted_interval_score,
