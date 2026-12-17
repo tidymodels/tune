@@ -24,11 +24,20 @@ pred_type <- function(x) {
 metrics_info <- function(x) {
   metric_list <- rlang::env_get(environment(x), "fns")
   metric_dir <- purrr::map_chr(metric_list, attr, "direction")
+  types <- unname(purrr::map_chr(metric_list, pred_type))
+
+  # Quantile metric sets can contain numeric metrics. yardstick computes those
+  # from the median of the predicted quantiles so only quantile predictions
+  # are needed.
+  if (inherits(x, "quantile_metric_set")) {
+    types[types == "numeric"] <- "quantile"
+  }
+
   res <- tibble::new_tibble(
     list(
       .metric = names(metric_dir),
       direction = unname(metric_dir),
-      type = unname(purrr::map_chr(metric_list, pred_type))
+      type = types
     ),
     nrow = length(metric_dir)
   )

@@ -33,7 +33,7 @@ tune_grid(object, ...)
 }
 \arguments{
 \item{object}{A \code{parsnip} model specification or an unfitted
-\link[workflows:workflow]{workflow()}. Tuning parameters may be marked with
+\code{\link[workflows:workflow]{workflows::workflow()}}. Tuning parameters may be marked with
 \code{\link[=tune]{tune()}} and are evaluated over the values supplied in \code{grid}.}
 
 \item{...}{Not currently used.}

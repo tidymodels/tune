@@ -127,3 +127,78 @@ test_that("bootstrap intervals for quantile regression models", {
   expect_true(tibble::is_tibble(bst_int))
   expect_equal(nrow(bst_int), 3L)
 })
+
+test_that("quantile regression with numeric metrics", {
+  skip_if_not_installed("parsnip", minimum_version = "1.4.1.9002")
+  skip_if_not_installed("yardstick", minimum_version = "1.5.0.9000")
+  skip_if_not_installed("xgboost", minimum_version = "3.1.3.1")
+  skip_if_not_installed("modeldata")
+
+  set.seed(58317)
+  sim_dat <- modeldata::sim_regression(200)
+  sim_rs <- rsample::bootstraps(sim_dat, times = 3)
+
+  qr_spec <-
+    parsnip::boost_tree(min_n = 10, trees = 10) |>
+    set_mode("quantile regression", quantile_levels = (0:10) / 10)
+
+  qr_mtr <- yardstick::metric_set(
+    yardstick::weighted_interval_score,
+    yardstick::rmse,
+    yardstick::rsq
+  )
+
+  expect_equal(
+    metrics_info(qr_mtr)$type,
+    rep("quantile", 3)
+  )
+
+  set.seed(20764)
+  qr_res <-
+    qr_spec |>
+    fit_resamples(
+      outcome ~ .,
+      resamples = sim_rs,
+      metrics = qr_mtr,
+      control = control_resamples(save_pred = TRUE)
+    )
+
+  expect_equal(
+    collect_metrics(qr_res)$.metric,
+    c("rmse", "rsq", "weighted_interval_score")
+  )
+
+  qr_pred <- collect_predictions(qr_res, summarize = TRUE)
+  expect_named(
+    qr_pred,
+    c(".pred_quantile", "outcome", ".row", ".config")
+  )
+  expect_s3_class(qr_pred$.pred_quantile, "quantile_pred")
+
+  # Numeric metrics are computed using the median quantile
+  manual_rmse <-
+    collect_predictions(qr_res) |>
+    dplyr::mutate(.pred = as.double(median(.pred_quantile))) |>
+    dplyr::group_by(id) |>
+    yardstick::rmse(outcome, .pred)
+  tune_rmse <-
+    collect_metrics(qr_res, summarize = FALSE) |>
+    dplyr::filter(.metric == "rmse")
+  expect_equal(tune_rmse$.estimate, manual_rmse$.estimate)
+
+  wis_only <- yardstick::metric_set(yardstick::weighted_interval_score)
+  set.seed(20764)
+  wis_res <-
+    qr_spec |>
+    fit_resamples(
+      outcome ~ .,
+      resamples = sim_rs,
+      metrics = wis_only,
+      control = control_resamples(save_pred = TRUE)
+    )
+  post_hoc <- compute_metrics(wis_res, qr_mtr, summarize = FALSE)
+  expect_equal(
+    post_hoc$.estimate[post_hoc$.metric == "rmse"],
+    tune_rmse$.estimate
+  )
+})
