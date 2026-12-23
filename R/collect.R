@@ -422,7 +422,7 @@ quantile_summarize <- function(x) {
     )
   nms <- names(x)
   group_cols <- nms[!(nms %in% ".pred_quantile")]
-  group_cols <- group_cols[!grepl("^id", group_cols)]
+  group_cols <- group_cols[!col_starts_with_id(group_cols)]
   all_group_cols <- c(".quantile_levels", group_cols)
   tmp <-
     x |>
@@ -490,7 +490,7 @@ average_predictions <- function(x, grid = NULL) {
   x <-
     x |>
     collect_predictions() |>
-    dplyr::select(-starts_with("id"))
+    dplyr::select(-dplyr::matches("(^id$)|(^id[1-9]$)"))
 
   if (all(metric_types == "numeric")) {
     x <- numeric_summarize(x)
@@ -570,7 +570,7 @@ pivot_metrics <- function(x, x_metrics) {
     res,
     id_cols = c(
       dplyr::any_of(c(params, ".config", ".iter", ".eval_time")),
-      starts_with("id")
+      dplyr::matches("(^id$)|(^id[1-9]$)")
     ),
     names_from = .metric,
     values_from = dplyr::any_of(c(".estimate", "mean"))
@@ -585,7 +585,7 @@ collector <- function(x, coll_col = ".predictions") {
     keep_cols <- coll_col
   }
 
-  id_cols <- colnames(x)[grepl("id", colnames(x))]
+  id_cols <- colnames(x)[col_starts_with_id(colnames(x))]
   keep_cols <- c(id_cols, keep_cols)
   x <- x[keep_cols]
   coll_col <- x[[coll_col]]
