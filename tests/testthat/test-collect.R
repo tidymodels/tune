@@ -196,6 +196,75 @@ test_that("classification class and prob predictions, averaged", {
   expect_equal(.pred_class, res_subset$.pred_class)
 })
 
+test_that("`collect_predictions()` preserves outcomes starting with 'id' when summarizing (#967)", {
+  skip_if_not_installed("modeldata")
+  data(two_class_dat, package = "modeldata")
+
+  dat <- two_class_dat[1:60, ] |>
+    dplyr::mutate(idr_outcome = Class) |>
+    dplyr::select(-Class)
+
+  set.seed(1)
+  folds <- rsample::vfold_cv(dat, v = 2, repeats = 2)
+  cls_res <- fit_resamples(
+    parsnip::logistic_reg(),
+    idr_outcome ~ A + B,
+    resamples = folds,
+    control = control_resamples(save_pred = TRUE)
+  )
+
+  cls_preds <- collect_predictions(cls_res, summarize = TRUE)
+  expect_named(
+    cls_preds,
+    c(
+      ".pred_class",
+      ".pred_Class1",
+      ".pred_Class2",
+      "idr_outcome",
+      ".row",
+      ".config"
+    ),
+    ignore.order = TRUE
+  )
+  expect_equal(nrow(cls_preds), nrow(dat))
+
+  cls_aug <- augment(cls_res)
+  expect_equal(cls_aug$idr_outcome, dat$idr_outcome)
+
+  cls_only_res <- fit_resamples(
+    parsnip::logistic_reg(),
+    idr_outcome ~ A + B,
+    resamples = folds,
+    metrics = yardstick::metric_set(yardstick::accuracy),
+    control = control_resamples(save_pred = TRUE)
+  )
+
+  cls_only_preds <- collect_predictions(cls_only_res, summarize = TRUE)
+  expect_named(
+    cls_only_preds,
+    c(".pred_class", "idr_outcome", ".row", ".config"),
+    ignore.order = TRUE
+  )
+
+  reg_dat <- mtcars |> dplyr::rename(id_outcome = mpg)
+  set.seed(1)
+  reg_folds <- rsample::vfold_cv(reg_dat, v = 2, repeats = 2)
+  reg_res <- fit_resamples(
+    parsnip::linear_reg(),
+    id_outcome ~ disp + wt,
+    resamples = reg_folds,
+    control = control_resamples(save_pred = TRUE)
+  )
+
+  reg_preds <- collect_predictions(reg_res, summarize = TRUE)
+  expect_named(
+    reg_preds,
+    c(".pred", "id_outcome", ".row", ".config"),
+    ignore.order = TRUE
+  )
+  expect_equal(nrow(reg_preds), nrow(reg_dat))
+})
+
 # ------------------------------------------------------------------------------
 
 test_that("collecting notes - fit_resamples", {
